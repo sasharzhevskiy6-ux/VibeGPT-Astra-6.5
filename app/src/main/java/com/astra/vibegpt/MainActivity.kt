@@ -78,40 +78,52 @@ class MainActivity : Activity() {
 
     private fun text(value: String, size: Float, color: Int = white, bold: Boolean = false): TextView =
         TextView(this).apply {
-            text = value; textSize = size; setTextColor(color)
-            if (bold) typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            text = value
+            textSize = size
+            setTextColor(color)
+            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            includeFontPadding = false
+            letterSpacing = if (size <= 12f) 0.025f else 0.005f
+            setLineSpacing(dp(2).toFloat(), 1.04f)
         }
 
     private fun base(title: String, subtitle: String? = null): LinearLayout {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(10))
-            setBackgroundColor(bg)
+            setPadding(dp(20), dp(14), dp(20), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(13, 9, 29), Color.rgb(8, 8, 19), Color.rgb(18, 10, 34)))
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val logo = TextView(this).apply {
-            text = "✦"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(133, 77, 255), Color.rgb(255, 83, 190))).apply { cornerRadius = dp(15).toFloat() }
+            text = "✦"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(174, 105, 255), Color.rgb(255, 91, 190))).apply {
+                cornerRadius = dp(16).toFloat(); setStroke(dp(1), Color.rgb(207, 165, 255))
+            }
+            elevation = dp(7).toFloat()
         }
         val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        brandRow.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
-        brandRow.addView(text("ASTRA", 24f, white, true).apply { setPadding(dp(10), 0, 0, 0) })
+        brandRow.addView(logo, LinearLayout.LayoutParams(dp(46), dp(46)))
+        brandRow.addView(text("ASTRA", 25f, white, true).apply {
+            setPadding(dp(12), 0, 0, 0); letterSpacing = 0.12f
+        })
         brand.addView(brandRow)
-        if (subtitle != null) brand.addView(text(subtitle, 11f, muted))
+        if (subtitle != null) brand.addView(text(subtitle, 10f, Color.rgb(177, 158, 211)).apply {
+            setPadding(dp(2), dp(5), 0, 0); letterSpacing = 0.10f
+        })
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val gear = Button(this).apply {
-            text = "⚙"; textSize = 18f; setTextColor(white)
-            background = rounded(panel2, 16)
+            text = "⚙"; textSize = 19f; isAllCaps = false; setTextColor(white)
+            background = rounded(Color.rgb(35, 25, 57), 16, Color.rgb(80, 57, 112))
             setOnClickListener { showSettings() }
         }
-        header.addView(gear, LinearLayout.LayoutParams(dp(48), dp(44)))
+        header.addView(gear, LinearLayout.LayoutParams(dp(48), dp(46)))
         root.addView(header)
-        root.addView(text(title, 24f, white, true).apply {
-            setPadding(0, dp(18), 0, dp(3))
+        root.addView(text(title, 25f, white, true).apply {
+            setPadding(0, dp(20), 0, dp(4)); letterSpacing = -0.02f
         })
         setContentView(root)
         return root
@@ -119,38 +131,43 @@ class MainActivity : Activity() {
 
     private fun addNav() {
         val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = rounded(Color.rgb(22, 17, 37), 20, Color.rgb(54, 41, 77))
+            elevation = dp(5).toFloat()
         }
         val items = listOf("⌂\nГлавная" to "home", "✧\nЧат" to "chat",
             "▦\nИнструменты" to "tools", "◷\nИстория" to "history", "◉\nПрофиль" to "profile")
         items.forEach { (label, page) ->
             val selected = currentPage == page
             val item = TextView(this).apply {
-                text = label; gravity = Gravity.CENTER; textSize = 10f
-                setTextColor(if (selected) purple else muted)
+                text = label; gravity = Gravity.CENTER; textSize = 10f; includeFontPadding = false
+                setTextColor(if (selected) Color.rgb(225, 203, 255) else Color.rgb(143, 132, 165))
+                background = if (selected) rounded(Color.rgb(72, 43, 111), 14) else null
                 setPadding(dp(2), dp(8), dp(2), dp(8))
                 setOnClickListener { when(page) {
                     "home" -> showHome(); "chat" -> showChat(); "tools" -> showTools()
                     "history" -> showHistory(); "profile" -> showProfile()
                 } }
             }
-            nav.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
+            nav.addView(item, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            })
         }
-        root.addView(nav)
+        root.addView(nav, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
     }
 
     private fun addCard(parent: LinearLayout, title: String, desc: String, accent: Int = purple, action: () -> Unit) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = rounded(panel, 20, Color.rgb(55, 43, 76))
-            isClickable = true; isFocusable = true; setOnClickListener { action() }
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+            background = rounded(Color.rgb(25, 20, 42), 21, Color.rgb(61, 48, 86))
+            isClickable = true; isFocusable = true; elevation = dp(2).toFloat()
+            setOnClickListener { action() }
         }
-        card.addView(text(title, 17f, accent, true))
-        card.addView(text(desc, 12f, muted).apply { setPadding(0, dp(5), 0, 0) })
-        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(11) })
+        card.addView(text(title, 16f, accent, true))
+        card.addView(text(desc, 12f, Color.rgb(170, 160, 190)).apply { setPadding(0, dp(7), 0, 0) })
+        parent.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     }
 
     private fun showHome() {
@@ -390,84 +407,173 @@ class MainActivity : Activity() {
 
     private fun showImageStudio() {
         currentPage = "images"
-        base("Генератор изображений", "🎨 TEXT-TO-IMAGE · ASTRA CREATIVE")
+        base("AI-арт студия", "ASTRA CREATIVE  ·  TEXT TO IMAGE")
         val sc = ScrollView(this)
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, dp(12))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(14)) }
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(18), dp(22), dp(18), dp(22))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(83, 43, 139), Color.rgb(43, 25, 77), Color.rgb(26, 18, 45))).apply {
+                cornerRadius = dp(23).toFloat(); setStroke(dp(1), Color.rgb(110, 75, 153))
+            }
         }
-        body.addView(text("Опиши, что нужно нарисовать", 16f, white, true))
-        body.addView(text("Например: футуристический поезд в фиолетовом космосе, кинематографичный свет, высокая детализация.", 12f, muted).apply {
-            setPadding(0, dp(6), 0, dp(10))
+        hero.addView(text("✦", 34f, Color.rgb(238, 210, 255), true))
+        hero.addView(text("Преврати идею в изображение", 18f, white, true))
+        hero.addView(text("Опиши сцену — ASTRA создаст иллюстрацию", 12f, Color.rgb(205, 184, 231)).apply { setPadding(0, dp(7), 0, 0) })
+        body.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
+        body.addView(text("ТВОЙ ЗАПРОС", 10f, Color.rgb(187, 165, 220), true).apply {
+            letterSpacing = 0.12f; setPadding(dp(2), 0, 0, dp(8))
         })
         val prompt = EditText(this).apply {
-            hint = "Что нарисовать? Опиши сцену подробно…"
-            setHintTextColor(muted); setTextColor(white); textSize = 14f
+            hint = "Например: огромный футуристический поезд летит сквозь фиолетовую туманность, кинематографичный свет, высокая детализация…"
+            setHintTextColor(Color.rgb(137, 125, 158)); setTextColor(white); textSize = 14f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL); includeFontPadding = false
             minLines = 4; maxLines = 7; gravity = Gravity.TOP
-            setPadding(dp(13), dp(12), dp(13), dp(12))
-            background = rounded(panel2, 16)
+            setPadding(dp(15), dp(15), dp(15), dp(15))
+            background = rounded(Color.rgb(29, 23, 47), 17, Color.rgb(80, 61, 111))
         }
-        body.addView(prompt, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        val generate = Button(this).apply {
-            text = "✦  Создать изображение"
-            setTextColor(Color.WHITE); background = rounded(Color.rgb(112, 65, 190), 16)
-        }
-        body.addView(generate, LinearLayout.LayoutParams(-1, dp(50)))
-        val info = text("Бесплатный режим: примерно одно изображение в 45 секунд на IP. Доступность и допустимость запросов определяет сервис генерации.", 11f, muted)
-        body.addView(info.apply { setPadding(0, dp(8), 0, dp(10)) })
-        val preview = ImageView(this).apply {
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = rounded(panel, 16)
-            visibility = View.GONE
-        }
-        body.addView(preview, LinearLayout.LayoutParams(-1, dp(360)))
-        val resultText = text("", 12f, muted)
-        body.addView(resultText.apply { setPadding(0, dp(8), 0, 0) })
-        generate.setOnClickListener {
-            val description = prompt.text.toString().trim()
-            if (description.isBlank()) {
-                Toast.makeText(this, "Сначала опиши изображение", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+        body.addView(prompt, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(13) })
+        body.addView(text("ФОРМАТ КАДРА", 10f, Color.rgb(187, 165, 220), true).apply {
+            letterSpacing = 0.12f; setPadding(dp(2), 0, 0, dp(8))
+        })
+        var aspect = "square"
+        val ratioRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun ratioButton(label: String, value: String): Button = Button(this).apply {
+            text = label; isAllCaps = false; textSize = 12f; setTextColor(white)
+            background = rounded(if (aspect == value) Color.rgb(105, 65, 160) else Color.rgb(35, 27, 54), 13,
+                if (aspect == value) purple else Color.rgb(71, 56, 96))
+            tag = value
+            setOnClickListener {
+                aspect = value
+                for (i in 0 until ratioRow.childCount) {
+                    val b = ratioRow.getChildAt(i) as Button
+                    val chosen = b.tag == aspect
+                    b.background = rounded(if (chosen) Color.rgb(105, 65, 160) else Color.rgb(35, 27, 54), 13,
+                        if (chosen) purple else Color.rgb(71, 56, 96))
+                }
             }
-            generate.isEnabled = false
-            generate.text = "Создаю изображение…"
-            resultText.text = "ASTRA отправила запрос генератору. Это может занять некоторое время."
-            preview.visibility = View.GONE
-            thread {
-                try {
-                    val encoded = Uri.encode(description)
-                    val url = URL("https://image.pollinations.ai/prompt/$encoded?width=768&height=768")
-                    val connection = (url.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 30000
-                        readTimeout = 120000
-                        setRequestProperty("Accept", "image/*")
-                    }
-                    val code = connection.responseCode
-                    if (code !in 200..299) {
-                        val detail = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-                        throw Exception(detail?.take(250) ?: "HTTP $code")
-                    }
-                    val bytes = connection.inputStream.use { it.readBytes() }
-                    connection.disconnect()
-                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        ?: throw Exception("Сервис вернул файл, который не удалось открыть как изображение")
-                    runOnUiThread {
-                        preview.setImageBitmap(bitmap)
-                        preview.visibility = View.VISIBLE
-                        resultText.text = "Готово ✦"
-                        generate.isEnabled = true
-                        generate.text = "✦  Создать ещё"
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        resultText.text = "Не получилось создать изображение: ${e.message ?: "ошибка сети"}. Попробуй позже."
-                        generate.isEnabled = true
-                        generate.text = "✦  Повторить"
+        }
+        listOf(ratioButton("1 : 1", "square"), ratioButton("16 : 9", "wide"), ratioButton("9 : 16", "portrait")).forEach {
+            ratioRow.addView(it, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        body.addView(ratioRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(15) })
+        body.addView(text("СТИЛЬ", 10f, Color.rgb(187, 165, 220), true).apply {
+            letterSpacing = 0.12f; setPadding(dp(2), 0, 0, dp(8))
+        })
+        var artStyle = "cinematic digital art, premium concept art, rich details"
+        val styleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val styles = listOf(
+            "Кино" to "cinematic photorealistic movie still, professional lighting, detailed textures",
+            "Аниме" to "high quality anime illustration, beautiful composition, detailed anime background",
+            "Фэнтези" to "epic fantasy concept art, magical atmosphere, intricate details"
+        )
+        styles.forEach { (label, value) ->
+            val b = Button(this).apply {
+                text = label; isAllCaps = false; textSize = 11f; setTextColor(white)
+                background = rounded(Color.rgb(35, 27, 54), 13, Color.rgb(71, 56, 96)); tag = label
+                setOnClickListener {
+                    artStyle = value
+                    for (i in 0 until styleRow.childCount) {
+                        val other = styleRow.getChildAt(i) as Button
+                        val chosen = other.tag == label
+                        other.background = rounded(if (chosen) Color.rgb(105, 65, 160) else Color.rgb(35, 27, 54), 13,
+                            if (chosen) purple else Color.rgb(71, 56, 96))
                     }
                 }
             }
+            styleRow.addView(b, LinearLayout.LayoutParams(0, dp(44), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+        }
+        body.addView(styleRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(15) })
+        val generate = Button(this).apply {
+            text = "✦   СОЗДАТЬ ИЗОБРАЖЕНИЕ"; isAllCaps = false; textSize = 14f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD); setTextColor(Color.WHITE)
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(126, 74, 211), Color.rgb(207, 69, 164))).apply { cornerRadius = dp(16).toFloat() }
+            elevation = dp(4).toFloat()
+        }
+        body.addView(generate, LinearLayout.LayoutParams(-1, dp(54)))
+        val progress = ProgressBar(this).apply {
+            visibility = View.GONE
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(purple)
+        }
+        body.addView(progress, LinearLayout.LayoutParams(dp(42), dp(42)).apply { gravity = Gravity.CENTER; topMargin = dp(12) })
+        val resultText = text("Бесплатный режим без нового API-ключа. Возможна очередь и ограничение частоты генерации.", 11f, muted).apply {
+            setPadding(dp(2), dp(10), dp(2), dp(12))
+        }
+        body.addView(resultText)
+        val preview = ImageView(this).apply {
+            adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+            background = rounded(Color.rgb(24, 19, 39), 18, Color.rgb(79, 58, 110))
+            visibility = View.GONE; elevation = dp(4).toFloat()
+        }
+        body.addView(preview, LinearLayout.LayoutParams(-1, dp(360)))
+        generate.setOnClickListener {
+            val description = prompt.text.toString().trim()
+            if (description.isBlank()) {
+                Toast.makeText(this, "Сначала напиши, что нужно нарисовать", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val (width, height) = when (aspect) {
+                "wide" -> Pair(768, 432)
+                "portrait" -> Pair(432, 768)
+                else -> Pair(768, 768)
+            }
+            val finalPrompt = "$description, $artStyle, excellent composition, crisp focus, high detail, visually coherent"
+            generate.isEnabled = false; generate.text = "Создаю изображение…"
+            progress.visibility = View.VISIBLE
+            resultText.text = "Запрос отправлен. Подожди немного — генерация может занять время."
+            preview.visibility = View.GONE
+            Thread {
+                var bitmap: android.graphics.Bitmap? = null
+                var failure: String? = null
+                try {
+                    val encoded = Uri.encode(finalPrompt)
+                    val requestUrl = URL("https://image.pollinations.ai/prompt/$encoded?width=$width&height=$height")
+                    val connection = (requestUrl.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"; connectTimeout = 30000; readTimeout = 150000
+                        instanceFollowRedirects = true
+                        setRequestProperty("Accept", "image/jpeg,image/png,image/*;q=0.9")
+                        setRequestProperty("User-Agent", "ASTRA-Android/6.5")
+                    }
+                    try {
+                        val code = connection.responseCode
+                        val contentType = connection.contentType?.lowercase() ?: ""
+                        if (code !in 200..299) {
+                            val retry = connection.getHeaderField("Retry-After")
+                            val detail = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
+                            if (code == 402 || code == 429) {
+                                val wait = retry?.let { "Попробуй снова через $it сек." } ?: "Подожди около 45 секунд."
+                                throw Exception("Бесплатный лимит генерации исчерпан. " + wait)
+                            }
+                            throw Exception("Сервис ответил HTTP " + code + ". " + (detail?.take(180) ?: ""))
+                        }
+                        if (!contentType.startsWith("image/")) {
+                            val detail = try { connection.inputStream.bufferedReader().use { it.readText() } } catch (_: Exception) { "" }
+                            throw Exception("Сервис вернул не картинку (" + contentType + "). " + detail.take(180))
+                        }
+                        val bytes = connection.inputStream.use { it.readBytes() }
+                        bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?: throw Exception("Файл пришёл, но не распознан как изображение")
+                    } finally {
+                        connection.disconnect()
+                    }
+                } catch (e: Exception) {
+                    failure = e.message ?: "Неизвестная ошибка сети"
+                }
+                val resultBitmap = bitmap
+                val errorMessage = failure
+                runOnUiThread {
+                    progress.visibility = View.GONE; generate.isEnabled = true
+                    generate.text = "✦   ПОПРОБОВАТЬ ЕЩЁ"
+                    if (resultBitmap != null) {
+                        preview.setImageBitmap(resultBitmap); preview.visibility = View.VISIBLE
+                        resultText.text = "Изображение готово ✦"
+                    } else {
+                        resultText.text = "Не удалось создать картинку: $errorMessage"
+                    }
+                }
+            }.start()
         }
         sc.addView(body)
         root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
