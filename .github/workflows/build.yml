@@ -1,11 +1,13 @@
-
-name: Build ASTRA APK
+name: Build and publish ASTRA 7.0 APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -25,8 +27,21 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug
 
-      - name: Upload APK
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ASTRA-6.5-APK
+          name: ASTRA-7.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if gh release view astra-7.0 >/dev/null 2>&1; then
+            gh release upload astra-7.0 "$APK#ASTRA-7.0.apk" --clobber
+          else
+            gh release create astra-7.0 "$APK#ASTRA-7.0.apk" --title "ASTRA 7.0 for Android" --notes "ASTRA Online for Android. Uses the user's own Groq API key and free-tier limits. This is an independent app, not the OpenAI GPT-6.3 Astra model."
+          fi
