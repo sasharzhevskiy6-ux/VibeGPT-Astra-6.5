@@ -275,11 +275,11 @@ class MainActivity : Activity() {
     private fun setBusy(value: Boolean) { send.isEnabled = !value; input.isEnabled = !value; send.alpha = if (value) .5f else 1f }
     private fun apiKey() = prefs.getString("groq_key", "") ?: ""
     private fun providerKey(): String = prefs.getString(when (selectedProvider) { "openai" -> "openai_key"; "anthropic" -> "anthropic_key"; else -> "groq_key" }, "") ?: ""
-    private fun providerName(): String = when (selectedProvider) { "openai" -> "OpenAI · GPT-4.1"; "anthropic" -> "Anthropic · Claude Sonnet 4.5"; else -> "Groq · GPT-OSS 120B" }
+    private fun providerName(): String = when (selectedProvider) { "openai" -> "OpenAI · GPT-6.3 Astra"; "anthropic" -> "Anthropic · Claude Sonnet 4.5"; else -> "Groq · GPT-OSS 120B" }
     private fun providerStatus(): String = "● ${providerName()} · НАЖМИ, ЧТОБЫ СМЕНИТЬ МОДЕЛЬ"
 
     private fun showModelPicker() {
-        val labels = arrayOf("ASTRA FREE · Groq GPT-OSS 120B", "OpenAI · GPT-4.1 · платный API", "Claude Sonnet 4.5 · платный API")
+        val labels = arrayOf("ASTRA FREE · Groq GPT-OSS 120B", "OpenAI · GPT-6.3 Astra · платный API", "Claude Sonnet 4.5 · платный API")
         val values = arrayOf("groq", "openai", "anthropic")
         AlertDialog.Builder(this).setTitle("Выбрать ИИ-модель")
             .setSingleChoiceItems(labels, values.indexOf(selectedProvider).coerceAtLeast(0)) { dialog, which ->
@@ -311,7 +311,8 @@ class MainActivity : Activity() {
     private fun askOpenAi(): String {
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemInstruction()))
         val past = historyMessages(); for (i in 0 until past.length()) messages.put(past.getJSONObject(i))
-        val body = JSONObject().put("model", "gpt-4.1").put("messages", messages).put("max_tokens", 4096)
+        val body = JSONObject().put("model", "gpt-6.3-astra").put("messages", messages)
+            .put("reasoning_effort", "high").put("max_completion_tokens", 4096)
         return postProvider("https://api.openai.com/v1/chat/completions", "openai", body)
     }
 
@@ -701,7 +702,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
             addView(text("ASTRA FREE — основной режим через Groq. GPT и Claude вынесены отдельно и подключаются только по желанию; оплата идёт напрямую провайдерам. Ключи хранятся локально на телефоне.", 13f, muted))
             addView(text("ASTRA FREE · GROQ", 11f, purple, true)); addView(groq)
-            addView(text("OPENAI · GPT (ПЛАТНЫЙ API)", 11f, purple, true)); addView(openai)
+            addView(text("OPENAI · GPT-6.3 ASTRA (ПЛАТНЫЙ API)", 11f, purple, true)); addView(openai)
             addView(text("ANTHROPIC · CLAUDE (ПЛАТНЫЙ API)", 11f, pink, true)); addView(claude)
         }
         AlertDialog.Builder(this).setTitle("Модели ASTRA").setView(ScrollView(this).apply { addView(box) })
