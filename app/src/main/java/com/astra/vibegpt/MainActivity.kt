@@ -23,8 +23,8 @@ class MainActivity : Activity() {
     private val bg = Color.rgb(9, 8, 19)
     private val panel = Color.rgb(23, 19, 39)
     private val panel2 = Color.rgb(32, 25, 52)
-    private val purple = Color.rgb(185, 137, 255)
-    private val pink = Color.rgb(255, 112, 190)
+    private val purple = Color.rgb(153, 110, 255)
+    private val pink = Color.rgb(255, 91, 178)
     private val white = Color.rgb(247, 243, 255)
     private val muted = Color.rgb(164, 154, 184)
     private val prefs by lazy { getSharedPreferences("astra_settings", Context.MODE_PRIVATE) }
@@ -69,7 +69,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("✦ ASTRA", 23f, purple, true))
+        val logo = TextView(this).apply {
+            text = "✦"; textSize = 23f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(133, 77, 255), Color.rgb(255, 83, 190))).apply { cornerRadius = dp(15).toFloat() }
+        }
+        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        brandRow.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)))
+        brandRow.addView(text("ASTRA", 24f, white, true).apply { setPadding(dp(10), 0, 0, 0) })
+        brand.addView(brandRow)
         if (subtitle != null) brand.addView(text(subtitle, 11f, muted))
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         val gear = Button(this).apply {
@@ -149,8 +156,8 @@ class MainActivity : Activity() {
 
     private fun showChat() {
         currentPage = "chat"
-        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GEMINI 2.5 FLASH · AI CHAT")
-        status = text(if (apiKey().isBlank()) "Добавь API-ключ в настройках, чтобы начать" else "● ASTRA готова к работе", 11f, muted)
+        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GROQ AI · LLAMA 3.3")
+        status = text(if (apiKey().isBlank()) "Добавь ключ Groq в настройках, чтобы начать" else "● ASTRA готова к работе", 11f, muted)
         root.addView(status)
         scroll = ScrollView(this).apply { isFillViewport = true }
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(12)) }
@@ -206,7 +213,7 @@ class MainActivity : Activity() {
         status.text = "ASTRA думает…"
         thread {
             try {
-                val answer = askGemini()
+                val answer = askGroq()
                 runOnUiThread { history.add("assistant" to answer); addBubble("assistant", answer); status.text = "● ASTRA подключена"; setBusy(false) }
             } catch (e: Exception) {
                 runOnUiThread { addBubble("assistant", "Не удалось получить ответ: ${e.message ?: "ошибка подключения"}"); status.text = "Проверь подключение и API-ключ"; setBusy(false) }
@@ -215,34 +222,35 @@ class MainActivity : Activity() {
     }
 
     private fun setBusy(value: Boolean) { send.isEnabled = !value; input.isEnabled = !value; send.alpha = if (value) .5f else 1f }
-    private fun apiKey() = prefs.getString("gemini_key", "") ?: ""
+    private fun apiKey() = prefs.getString("groq_key", "") ?: ""
 
-    private fun askGemini(): String {
-        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey())
+    private fun askGroq(): String {
+        val url = URL("https://api.groq.com/openai/v1/chat/completions")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
             setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer " + apiKey())
         }
-        val contents = JSONArray()
-        history.takeLast(16).forEach { (role, value) ->
-            contents.put(JSONObject().put("role", if (role == "assistant") "model" else "user")
-                .put("parts", JSONArray().put(JSONObject().put("text", value))))
-        }
+        val messagesJson = JSONArray()
         val instruction = if (adultMode)
-            "Ты ASTRA в приватном режиме для совершеннолетних пользователей. Общайся уважительно, поддерживай романтические и взрослые темы только между явно совершеннолетними и согласными людьми. Никогда не вовлекай несовершеннолетних, принуждение, эксплуатацию или незаконные действия. Не утверждай, что ты реальный человек."
+            "Ты ASTRA в приватном режиме для совершеннолетних пользователей. Общайся уважительно. Романтические темы допустимы только между явно совершеннолетними и согласными людьми. Не вовлекай несовершеннолетних, принуждение или эксплуатацию."
         else "Ты ASTRA — дружелюбный, умный и полезный ИИ-помощник. Отвечай ясно, точно и на языке пользователя."
-        val body = JSONObject().put("system_instruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))))
-            .put("contents", contents)
+        messagesJson.put(JSONObject().put("role", "system").put("content", instruction))
+        history.takeLast(16).forEach { (role, value) ->
+            messagesJson.put(JSONObject().put("role", if (role == "assistant") "assistant" else "user").put("content", value))
+        }
+        val body = JSONObject().put("model", "llama-3.3-70b-versatile")
+            .put("messages", messagesJson).put("temperature", 0.7).put("max_tokens", 2048)
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val response = stream.bufferedReader().use { it.readText() }; connection.disconnect()
         if (code !in 200..299) {
             val detail = try { JSONObject(response).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
-            throw Exception(detail ?: "HTTP $code")
+            throw Exception(detail?.takeIf { it.isNotBlank() } ?: "HTTP $code")
         }
-        return JSONObject(response).getJSONArray("candidates").getJSONObject(0)
-            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+        return JSONObject(response).getJSONArray("choices").getJSONObject(0)
+            .getJSONObject("message").getString("content")
     }
 
     private fun showAfterDark() {
@@ -362,23 +370,23 @@ class MainActivity : Activity() {
 
     private fun showSettings() {
         val field = EditText(this).apply {
-            hint = "Вставь ключ Google AI Studio"; setText(apiKey())
+            hint = "Вставь API-ключ Groq"; setText(apiKey())
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
-            addView(text("Модель: Gemini 2.5 Flash\nКлюч хранится локально на телефоне. Для публичного приложения лучше подключить защищённый сервер.", 13f, muted))
+            addView(text("Модель: Llama 3.3 70B · Groq\nКлюч хранится локально на телефоне. Не публикуй APK с личным ключом.", 13f, muted))
             addView(field)
         }
         AlertDialog.Builder(this).setTitle("Настройки ASTRA").setView(box)
             .setPositiveButton("Сохранить") { _, _ ->
-                prefs.edit().putString("gemini_key", field.text.toString().trim()).apply()
+                prefs.edit().putString("groq_key", field.text.toString().trim()).apply()
                 Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
-                if (currentPage == "chat") status.text = if (apiKey().isBlank()) "Добавь API-ключ" else "● ASTRA · ключ сохранён"
+                if (currentPage == "chat") status.text = if (apiKey().isBlank()) "Добавь API-ключ" else "● ASTRA · Groq подключён"
             }
-            .setNeutralButton("Получить ключ") { _, _ ->
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))) } catch (_: Exception) {}
+            .setNeutralButton("Получить ключ Groq") { _, _ ->
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.groq.com/keys"))) } catch (_: Exception) {}
             }.setNegativeButton("Закрыть", null).show()
     }
 }
