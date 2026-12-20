@@ -15,5 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VibeGPT-Astra-6.5"
-include(":app")
+rootProject.name = 'VibeGPT-Astra-6.5'
+include ':app'
