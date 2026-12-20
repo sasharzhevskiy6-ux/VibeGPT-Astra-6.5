@@ -59,7 +59,7 @@ class MainActivity : Activity() {
         root.addView(header)
 
         status = TextView(this).apply {
-            text = if (apiKey().isBlank()) "Добавь бесплатный API-ключ Gemini в настройках, чтобы начать" else "Твоя вселенная ИИ"
+            text = if (apiKey().isBlank()) "Добавь бесплатный API-ключ OpenRouter в настройках, чтобы начать" else "Твоя вселенная ИИ"
             textSize = 12f
             setTextColor(Color.LTGRAY)
             setPadding(0, 0, 0, dp(10))
@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
         if (apiKey().isBlank()) {
-            Toast.makeText(this, "Сначала добавь API-ключ Grok в ⚙", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Сначала добавь API-ключ OpenRouter в ⚙", Toast.LENGTH_LONG).show()
             showSettings()
             return
         }
@@ -138,35 +138,31 @@ class MainActivity : Activity() {
         input.isEnabled = false
         executor.execute {
             try {
-                val encodedKey = java.net.URLEncoder.encode(apiKey(), "UTF-8")
-                val connection = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$encodedKey").openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://openrouter.ai/api/v1/chat/completions").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 20000
                     readTimeout = 60000
                     setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Authorization", "Bearer ${apiKey()}")
+                    setRequestProperty("HTTP-Referer", "https://github.com/sasharzhevskiy6-ux/VibeGPT-Astra-6.5")
+                    setRequestProperty("X-Title", "ASTRA VibeGPT 6.5")
                     doOutput = true
                 }
-                val contents = JSONArray()
-                for (i in 0 until messages.length()) {
-                    val item = messages.getJSONObject(i)
-                    val role = if (item.optString("role") == "assistant") "model" else "user"
-                    val parts = JSONArray().put(JSONObject().put("text", item.optString("content")))
-                    contents.put(JSONObject().put("role", role).put("parts", parts))
-                }
                 val body = JSONObject()
-                    .put("contents", contents)
-                    .put("generationConfig", JSONObject().put("temperature", 0.7))
+                    .put("model", "openrouter/free")
+                    .put("messages", messages)
+                    .put("temperature", 0.7)
                 OutputStreamWriter(connection.outputStream).use { it.write(body.toString()) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                 val response = stream.bufferedReader().use { it.readText() }
                 if (code !in 200..299) throw Exception("API $code: " + response.take(300))
-                val answer = JSONObject(response).getJSONArray("candidates").getJSONObject(0)
-                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+                val answer = JSONObject(response).getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").getString("content")
                 messages.put(JSONObject().put("role", "assistant").put("content", answer))
                 runOnUiThread {
                     addBubble(answer, false)
-                    status.text = "На связи · Gemini"
+                    status.text = "На связи · OpenRouter Free"
                     input.isEnabled = true
                 }
                 connection.disconnect()
@@ -181,11 +177,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun apiKey(): String = getSharedPreferences("astra", MODE_PRIVATE).getString("gemini_key", "") ?: ""
+    private fun apiKey(): String = getSharedPreferences("astra", MODE_PRIVATE).getString("openrouter_key", "") ?: ""
 
     private fun showSettings() {
         val field = EditText(this).apply {
-            hint = "Вставь API-ключ Google Gemini"
+            hint = "Вставь API-ключ OpenRouter"
             setText(apiKey())
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
@@ -194,8 +190,8 @@ class MainActivity : Activity() {
             .setMessage("Ключ хранится локально на этом телефоне. Не отправляй его в чат и не публикуй.")
             .setView(field)
             .setPositiveButton("Сохранить") { _, _ ->
-                getSharedPreferences("astra", MODE_PRIVATE).edit().putString("gemini_key", field.text.toString().trim()).apply()
-                status.text = if (apiKey().isBlank()) "Добавь API-ключ Grok" else "Ключ сохранён · можно писать"
+                getSharedPreferences("astra", MODE_PRIVATE).edit().putString("openrouter_key", field.text.toString().trim()).apply()
+                status.text = if (apiKey().isBlank()) "Добавь API-ключ OpenRouter" else "Ключ сохранён · можно писать"
                 Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Отмена", null)
