@@ -1,143 +1,254 @@
 package com.astra.vibegpt
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.content.Intent
-import android.net.Uri
+import android.view.inputmethod.EditorInfo
+import android.content.Context
+import android.content.res.ColorStateList
 import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
-    private val purple = Color.rgb(190, 145, 255)
-    private val bg = Color.rgb(13, 7, 30)
-    private lateinit var webView: WebView
+    private val bg = Color.rgb(10, 7, 24)
+    private val panel = Color.rgb(25, 18, 45)
+    private val purple = Color.rgb(185, 137, 255)
+    private val white = Color.rgb(245, 241, 255)
+    private val prefs by lazy { getSharedPreferences("astra_settings", Context.MODE_PRIVATE) }
+    private val history = mutableListOf<Pair<String, String>>()
+    private lateinit var messages: LinearLayout
+    private lateinit var input: EditText
+    private lateinit var send: Button
     private lateinit var status: TextView
-    private lateinit var progress: ProgressBar
+    private lateinit var scroll: ScrollView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showWebChat()
+        showChat()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun showWebChat() {
+    private fun showChat() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-
         val brand = TextView(this).apply {
             text = "✦ ASTRA"
-            textSize = 21f
-            setTextColor(purple)
+            textSize = 25f
             typeface = Typeface.DEFAULT_BOLD
+            setTextColor(purple)
         }
-        header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
-
-        val browserButton = Button(this).apply {
-            text = "В браузере"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(65, 35, 100))
-            setOnClickListener {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/")))
-                } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()
-                }
-            }
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val settings = Button(this).apply {
+            text = "⚙"
+            textSize = 18f
+            setTextColor(white)
+            backgroundTintList = ColorStateList.valueOf(panel)
+            setOnClickListener { showSettings() }
         }
-        header.addView(browserButton, LinearLayout.LayoutParams(-2, dp(44)))
+        header.addView(settings, LinearLayout.LayoutParams(dp(52), dp(44)))
         root.addView(header)
 
         status = TextView(this).apply {
-            text = "Открываем ИИ-чат…"
+            text = if (apiKey().isBlank()) "Собственный чат ASTRA · добавь API-ключ в настройках" else "ASTRA · готова к работе"
             textSize = 12f
             setTextColor(Color.LTGRAY)
-            setPadding(dp(2), 0, 0, dp(4))
+            setPadding(0, 0, 0, dp(8))
         }
         root.addView(status)
 
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = android.content.res.ColorStateList.valueOf(purple)
+        scroll = ScrollView(this).apply { isFillViewport = true }
+        messages = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), dp(8), dp(2), dp(12))
         }
-        root.addView(progress, LinearLayout.LayoutParams(-1, dp(3)))
+        scroll.addView(messages)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        webView = WebView(this)
-        webView.setBackgroundColor(Color.WHITE)
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.loadsImagesAutomatically = true
-        webView.settings.useWideViewPort = true
-        webView.settings.loadWithOverviewMode = true
-        webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.settings.setSupportMultipleWindows(false)
-        CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
-
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                progress.progress = newProgress
-                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(5), dp(4), dp(5))
+            background = rounded(panel, dp(18))
+        }
+        input = EditText(this).apply {
+            hint = "Напиши ASTRA…"
+            setHintTextColor(Color.GRAY)
+            setTextColor(white)
+            textSize = 16f
+            setPadding(dp(10), dp(8), dp(6), dp(8))
+            setBackgroundColor(Color.TRANSPARENT)
+            minLines = 1
+            maxLines = 4
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
             }
         }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        send = Button(this).apply {
+            text = "➤"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(112, 65, 190))
+            setOnClickListener { sendMessage() }
+        }
+        composer.addView(send, LinearLayout.LayoutParams(dp(52), dp(48)))
+        root.addView(composer)
+        setContentView(root)
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                status.text = "Подключаемся к ChatGPT…"
-            }
+        addBubble("assistant", "Привет! Я ASTRA — твой ИИ-помощник. Это отдельный интерфейс приложения, не сайт ChatGPT. Чтобы получать ответы, открой ⚙ и добавь ключ Google AI Studio.")
+    }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                status.text = "ASTRA · ИИ-чат через интернет"
-                progress.visibility = View.GONE
-            }
+    private fun rounded(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius.toFloat()
+    }
 
-            override fun onReceivedError(
-                view: WebView?,
-                request: WebResourceRequest?,
-                error: android.webkit.WebResourceError?
-            ) {
-                if (request?.isForMainFrame == true) {
-                    status.text = "Не удалось загрузить страницу. Проверь интернет или нажми «В браузере»."
+    private fun addBubble(role: String, text: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (role == "user") Gravity.END else Gravity.START
+            setPadding(dp(2), dp(5), dp(2), dp(5))
+        }
+        val label = TextView(this).apply {
+            this.text = if (role == "user") "ТЫ" else "✦ ASTRA"
+            textSize = 10f
+            setTextColor(if (role == "user") Color.LTGRAY else purple)
+            setPadding(dp(10), 0, dp(10), dp(4))
+        }
+        val bubble = TextView(this).apply {
+            this.text = text
+            textSize = 15f
+            setTextColor(white)
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = rounded(if (role == "user") Color.rgb(69, 43, 105) else panel, dp(16))
+        }
+        row.addView(label)
+        row.addView(bubble, LinearLayout.LayoutParams(-1, -2).apply {
+            if (role == "user") width = (resources.displayMetrics.widthPixels * 0.82f).toInt()
+        })
+        messages.addView(row)
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun sendMessage() {
+        val prompt = input.text.toString().trim()
+        if (prompt.isEmpty()) return
+        if (apiKey().isBlank()) {
+            showSettings()
+            Toast.makeText(this, "Сначала добавь API-ключ", Toast.LENGTH_LONG).show()
+            return
+        }
+        input.setText("")
+        history.add("user" to prompt)
+        addBubble("user", prompt)
+        setBusy(true)
+        status.text = "ASTRA думает…"
+        thread {
+            try {
+                val answer = askGemini(prompt)
+                runOnUiThread {
+                    history.add("assistant" to answer)
+                    addBubble("assistant", answer)
+                    status.text = "ASTRA · подключена"
+                    setBusy(false)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    val message = e.message ?: "Неизвестная ошибка"
+                    addBubble("assistant", "Не удалось получить ответ: $message")
+                    status.text = "Ошибка подключения"
+                    setBusy(false)
                 }
             }
         }
-
-        root.addView(webView, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(root)
-        webView.loadUrl("https://chatgpt.com/")
     }
 
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+    private fun setBusy(busy: Boolean) {
+        send.isEnabled = !busy
+        input.isEnabled = !busy
+        send.alpha = if (busy) 0.5f else 1f
     }
 
-    override fun onDestroy() {
-        if (::webView.isInitialized) {
-            webView.stopLoading()
-            webView.destroy()
+    private fun apiKey() = prefs.getString("gemini_key", "") ?: ""
+
+    private fun askGemini(prompt: String): String {
+        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey())
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 20000
+            readTimeout = 60000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
         }
-        super.onDestroy()
+        val contents = JSONArray()
+        val recent = history.takeLast(12)
+        for ((role, text) in recent) {
+            contents.put(JSONObject()
+                .put("role", if (role == "assistant") "model" else "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", text))))
+        }
+        val body = JSONObject().put("contents", contents)
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }
+        connection.disconnect()
+        if (code !in 200..299) {
+            val detail = try { JSONObject(response).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+            throw Exception(detail ?: "HTTP $code")
+        }
+        val json = JSONObject(response)
+        return json.getJSONArray("candidates").getJSONObject(0)
+            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+    }
+
+    private fun showSettings() {
+        val field = EditText(this).apply {
+            hint = "Вставь ключ Google AI Studio"
+            setText(apiKey())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "Ключ хранится локально на телефоне. Получить бесплатный ключ можно в Google AI Studio."
+                setTextColor(white)
+                textSize = 14f
+            })
+            addView(field)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Настройки ASTRA")
+            .setView(box)
+            .setPositiveButton("Сохранить") { _, _ ->
+                prefs.edit().putString("gemini_key", field.text.toString().trim()).apply()
+                status.text = if (apiKey().isBlank()) "Добавь API-ключ для начала чата" else "ASTRA · ключ сохранён"
+                Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Получить ключ") { _, _ ->
+                try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://aistudio.google.com/apikey"))) } catch (_: Exception) {}
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 }
