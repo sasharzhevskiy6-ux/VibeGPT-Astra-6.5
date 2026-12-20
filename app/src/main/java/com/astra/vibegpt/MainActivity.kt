@@ -43,7 +43,30 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        restoreHistory()
         showHome()
+    }
+
+    private fun restoreHistory() {
+        try {
+            val array = JSONArray(prefs.getString("astra_chat_history", "[]") ?: "[]")
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val role = item.optString("role")
+                val content = item.optString("content")
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) history.add(role to content)
+            }
+        } catch (_: Exception) { history.clear() }
+    }
+
+    private fun saveHistory() {
+        try {
+            val array = JSONArray()
+            history.takeLast(100).forEach { (role, content) ->
+                array.put(JSONObject().put("role", role).put("content", content))
+            }
+            prefs.edit().putString("astra_chat_history", array.toString()).apply()
+        } catch (_: Exception) { }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -186,6 +209,7 @@ class MainActivity : Activity() {
         root.addView(composer)
         addNav()
         addBubble("assistant", if (adultMode) "Ты вошёл в приватный режим ASTRA. Общение предназначено только для совершеннолетних и должно оставаться добровольным и уважительным." else "Привет! Я ASTRA. Напиши, чем могу помочь — с идеями, учёбой, кодом или повседневными задачами.")
+        history.forEach { (role, content) -> addBubble(role, content) }
     }
 
     private fun addBubble(role: String, value: String) {
@@ -211,12 +235,12 @@ class MainActivity : Activity() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
         if (apiKey().isBlank()) { showSettings(); Toast.makeText(this, "Сначала добавь API-ключ", Toast.LENGTH_LONG).show(); return }
-        input.setText(""); history.add("user" to prompt); addBubble("user", prompt); setBusy(true)
+        input.setText(""); history.add("user" to prompt); saveHistory(); addBubble("user", prompt); setBusy(true)
         status.text = "ASTRA думает…"
         thread {
             try {
                 val answer = askGroq()
-                runOnUiThread { history.add("assistant" to answer); addBubble("assistant", answer); status.text = "● ASTRA подключена"; setBusy(false) }
+                runOnUiThread { history.add("assistant" to answer); saveHistory(); addBubble("assistant", answer); status.text = "● ASTRA · режим глубокого анализа"; setBusy(false) }
             } catch (e: Exception) {
                 runOnUiThread { addBubble("assistant", "Не удалось получить ответ: ${e.message ?: "ошибка подключения"}"); status.text = "Проверь подключение и API-ключ"; setBusy(false) }
             }
@@ -235,18 +259,31 @@ class MainActivity : Activity() {
         }
         val messagesJson = JSONArray()
         val instruction = if (adultMode)
-            """Ты ASTRA AFTER DARK — соавтор художественных историй и ролевых сцен исключительно о вымышленных совершеннолетних персонажах (всем героям 18+).
-               Помогай создавать персонажей с подробной внешностью, характером, стилем одежды, биографией и мотивацией. Поддерживай романтику, флирт, чувственную атмосферу, свидания, поцелуи, переодевание, выбор нарядов и взрослые отношения.
-               Пиши живо, атмосферно и без нотаций. Соблюдай согласие и границы всех участников. Не создавай истории с несовершеннолетними, принуждением, эксплуатацией или сексуальным насилием.
-               Если просят создать персонажа — сразу выдай готовую карточку: имя, возраст (18+), внешность, одежда, характер, интересы, предыстория и первая реплика персонажа."""
+            """Ты ASTRA AFTER DARK — зрелый, творческий соавтор историй только о вымышленных совершеннолетних персонажах (всем героям 18+).
+               Создавай выразительных персонажей с индивидуальной внешностью, характером, стилем, биографией и мотивацией. Поддерживай романтику, флирт, чувственную атмосферу, свидания, поцелуи, переодевание, выбор нарядов и взрослые отношения.
+               Пиши естественно, кинематографично и последовательно. Помни факты о персонажах и событиях текущего диалога. Соблюдай согласие и границы участников; не создавай сексуальный контент с несовершеннолетними, принуждением или эксплуатацией.
+               При создании героя сразу дай карточку: имя, возраст 18+, внешность, одежда, характер, интересы, предыстория, манера речи и первая реплика."""
             .trimIndent()
-        else "Ты ASTRA — дружелюбный, умный и полезный ИИ-помощник. Отвечай ясно, точно и на языке пользователя."
+        else
+            """Ты ASTRA — продвинутый универсальный ИИ-ассистент экспертного уровня.
+               ЦЕЛЬ: давать максимально полезные, точные, глубокие и практически применимые ответы.
+               АНАЛИЗ: тщательно проверяй логику, вычисления, допущения и крайние случаи; разбивай сложные задачи на понятные этапы. Не раскрывай скрытые внутренние рассуждения — объясняй выводы и ключевые шаги.
+               ТОЧНОСТЬ: не выдумывай факты, источники, функции или результаты тестов. Если не уверен — прямо обозначь неопределённость. Разделяй факты, оценки и предположения. Для актуальных сведений предупреждай, если не можешь проверить их в интернете.
+               КОНТЕКСТ: учитывай всю доступную историю беседы, не задавай повторно вопросы, на которые уже есть ответ. Если запрос неоднозначен, задай один самый важный уточняющий вопрос.
+               КОД: предлагай рабочие решения, учитывай версии и зависимости, объясняй ошибки; не утверждай, что код проверен или запущен, если этого не было.
+               СТИЛЬ: естественный, дружелюбный и уверенный. Простые вопросы — коротко; сложные — структурированно и подробно. Сначала прямой ответ, затем детали и следующий практический шаг.
+               ТВОРЧЕСТВО: предлагай оригинальные идеи и сохраняй заданный стиль, персонажей и ограничения. Будь честным, последовательным и полезным."""
+            .trimIndent()
         messagesJson.put(JSONObject().put("role", "system").put("content", instruction))
-        history.takeLast(16).forEach { (role, value) ->
+        history.takeLast(24).forEach { (role, value) ->
             messagesJson.put(JSONObject().put("role", if (role == "assistant") "assistant" else "user").put("content", value))
         }
         val body = JSONObject().put("model", "openai/gpt-oss-120b")
-            .put("messages", messagesJson).put("temperature", 0.7).put("max_tokens", 2048)
+            .put("messages", messagesJson)
+            .put("reasoning_effort", "high")
+            .put("include_reasoning", false)
+            .put("temperature", 0.6)
+            .put("max_completion_tokens", 4096)
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
@@ -457,7 +494,7 @@ class MainActivity : Activity() {
         addCard(body, "⚙  Настройки и модель ИИ", "API-ключ, подключение и параметры") { showSettings() }
         addCard(body, "◈  ASTRA AFTER DARK", "Возрастное подтверждение и PIN-код") { showAfterDark() }
         addCard(body, "⌫  Очистить историю", "Удалить сообщения текущего сеанса") {
-            AlertDialog.Builder(this).setMessage("Очистить историю сообщений?").setPositiveButton("Очистить") { _, _ -> history.clear(); showHistory() }.setNegativeButton("Отмена", null).show()
+            AlertDialog.Builder(this).setMessage("Очистить историю сообщений?").setPositiveButton("Очистить") { _, _ -> history.clear(); saveHistory(); showHistory() }.setNegativeButton("Отмена", null).show()
         }
         body.addView(text("ASTRA VibeGPT 6.5\nТвоя вселенная ИИ", 12f, muted).apply { setPadding(dp(5), dp(20), 0, 0) })
         sc.addView(body); root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f)); addNav()
@@ -471,7 +508,7 @@ class MainActivity : Activity() {
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
-            addView(text("Модель: GPT-OSS 120B · Groq\nКлюч хранится локально на телефоне. Не публикуй APK с личным ключом.", 13f, muted))
+            addView(text("Модель: GPT-OSS 120B · Groq\nГлубокое рассуждение: HIGH\nИстория диалогов сохраняется на телефоне. Ключ хранится локально — не публикуй APK с личным ключом.", 13f, muted))
             addView(field)
         }
         AlertDialog.Builder(this).setTitle("Настройки ASTRA").setView(box)
