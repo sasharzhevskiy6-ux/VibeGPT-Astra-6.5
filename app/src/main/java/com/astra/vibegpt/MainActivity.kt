@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.content.Context
@@ -147,6 +148,7 @@ class MainActivity : Activity() {
         content.addView(text("БЫСТРЫЙ ДОСТУП", 11f, muted, true).apply { setPadding(2, dp(4), 0, dp(10)) })
         addCard(content, "✧  Начать общение", "Персональный ИИ-помощник ASTRA", purple) { showChat() }
         addCard(content, "▦  Инструменты", "Учёба, код, тексты и идеи", Color.rgb(115, 205, 255)) { showTools() }
+        addCard(content, "🎨  Генератор изображений", "Создавай картинки по текстовому описанию", pink) { showImageStudio() }
         addCard(content, "◈  ASTRA AFTER DARK · 18+", "Отдельное пространство для взрослых", pink) { showAfterDark() }
         addCard(content, "◷  История диалогов", "Вернись к своим предыдущим беседам", Color.rgb(140, 220, 180)) { showHistory() }
         scrollHome.addView(content)
@@ -340,12 +342,99 @@ class MainActivity : Activity() {
         currentPage = "tools"
         base("Инструменты", "ТВОЙ НАБОР ДЛЯ ИДЕЙ И РАБОТЫ")
         val sc = ScrollView(this); val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
+        addCard(body, "🎨  Генератор изображений", "Создавай иллюстрации по своему описанию", pink) { showImageStudio() }
         addCard(body, "⌘  Помощник по коду", "Разбор ошибок, примеры и программирование") { openPrompt("Ты эксперт по программированию. Помогай писать и отлаживать код.") }
         addCard(body, "✎  Генератор текстов", "Письма, посты, сценарии и идеи") { openPrompt("Помоги создать качественный текст. Сначала уточни задачу, если нужно.") }
         addCard(body, "∑  Учёба и математика", "Объяснения, задачи и подготовка к урокам") { openPrompt("Ты терпеливый преподаватель. Объясняй пошагово и понятно.") }
         addCard(body, "⇄  Переводчик", "Перевод и адаптация текста") { openPrompt("Ты профессиональный переводчик. Переводи точно, сохраняя стиль.") }
         addCard(body, "◈  ASTRA AFTER DARK · 18+", "Приватный раздел для взрослых") { showAfterDark() }
         sc.addView(body); root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f)); addNav()
+    }
+
+    private fun showImageStudio() {
+        currentPage = "images"
+        base("Генератор изображений", "🎨 TEXT-TO-IMAGE · ASTRA CREATIVE")
+        val sc = ScrollView(this)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, dp(12))
+        }
+        body.addView(text("Опиши, что нужно нарисовать", 16f, white, true))
+        body.addView(text("Например: футуристический поезд в фиолетовом космосе, кинематографичный свет, высокая детализация.", 12f, muted).apply {
+            setPadding(0, dp(6), 0, dp(10))
+        })
+        val prompt = EditText(this).apply {
+            hint = "Что нарисовать? Опиши сцену подробно…"
+            setHintTextColor(muted); setTextColor(white); textSize = 14f
+            minLines = 4; maxLines = 7; gravity = Gravity.TOP
+            setPadding(dp(13), dp(12), dp(13), dp(12))
+            background = rounded(panel2, 16)
+        }
+        body.addView(prompt, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        val generate = Button(this).apply {
+            text = "✦  Создать изображение"
+            setTextColor(Color.WHITE); background = rounded(Color.rgb(112, 65, 190), 16)
+        }
+        body.addView(generate, LinearLayout.LayoutParams(-1, dp(50)))
+        val info = text("Бесплатный режим: примерно одно изображение в 45 секунд на IP. Доступность и допустимость запросов определяет сервис генерации.", 11f, muted)
+        body.addView(info.apply { setPadding(0, dp(8), 0, dp(10)) })
+        val preview = ImageView(this).apply {
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = rounded(panel, 16)
+            visibility = View.GONE
+        }
+        body.addView(preview, LinearLayout.LayoutParams(-1, dp(360)))
+        val resultText = text("", 12f, muted)
+        body.addView(resultText.apply { setPadding(0, dp(8), 0, 0) })
+        generate.setOnClickListener {
+            val description = prompt.text.toString().trim()
+            if (description.isBlank()) {
+                Toast.makeText(this, "Сначала опиши изображение", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            generate.isEnabled = false
+            generate.text = "Создаю изображение…"
+            resultText.text = "ASTRA отправила запрос генератору. Это может занять некоторое время."
+            preview.visibility = View.GONE
+            thread {
+                try {
+                    val encoded = Uri.encode(description)
+                    val url = URL("https://image.pollinations.ai/prompt/$encoded?width=768&height=768")
+                    val connection = (url.openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 30000
+                        readTimeout = 120000
+                        setRequestProperty("Accept", "image/*")
+                    }
+                    val code = connection.responseCode
+                    if (code !in 200..299) {
+                        val detail = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
+                        throw Exception(detail?.take(250) ?: "HTTP $code")
+                    }
+                    val bytes = connection.inputStream.use { it.readBytes() }
+                    connection.disconnect()
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        ?: throw Exception("Сервис вернул файл, который не удалось открыть как изображение")
+                    runOnUiThread {
+                        preview.setImageBitmap(bitmap)
+                        preview.visibility = View.VISIBLE
+                        resultText.text = "Готово ✦"
+                        generate.isEnabled = true
+                        generate.text = "✦  Создать ещё"
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        resultText.text = "Не получилось создать изображение: ${e.message ?: "ошибка сети"}. Попробуй позже."
+                        generate.isEnabled = true
+                        generate.text = "✦  Повторить"
+                    }
+                }
+            }
+        }
+        sc.addView(body)
+        root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        addNav()
     }
 
     private fun openPrompt(prompt: String) { adultMode = false; showChat(); input.setText(prompt) }
