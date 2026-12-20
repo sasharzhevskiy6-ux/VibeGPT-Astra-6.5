@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("astra_settings", Context.MODE_PRIVATE) }
     private val history = mutableListOf<Pair<String, String>>()
     private var adultMode = false
+    private var selectedProvider = "groq"
     private var currentPage = "home"
     private lateinit var root: LinearLayout
     private lateinit var messages: LinearLayout
@@ -199,7 +200,11 @@ class MainActivity : Activity() {
     private fun showChat() {
         currentPage = "chat"
         base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GROQ AI · GPT-OSS 120B")
-        status = text(if (apiKey().isBlank()) "Добавь ключ Groq в настройках, чтобы начать" else "● ASTRA готова к работе", 11f, muted)
+        selectedProvider = prefs.getString("astra_provider", "groq") ?: "groq"
+        status = text(providerStatus(), 11f, muted).apply {
+            setPadding(0, dp(3), 0, dp(8))
+            setOnClickListener { showModelPicker() }
+        }
         root.addView(status)
         scroll = ScrollView(this).apply { isFillViewport = true }
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(12)) }
@@ -251,12 +256,12 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty()) return
-        if (apiKey().isBlank()) { showSettings(); Toast.makeText(this, "Сначала добавь API-ключ", Toast.LENGTH_LONG).show(); return }
+        if (providerKey().isBlank()) { showSettings(); Toast.makeText(this, "Для выбранной модели нужен API-ключ", Toast.LENGTH_LONG).show(); return }
         input.setText(""); history.add("user" to prompt); saveHistory(); addBubble("user", prompt); setBusy(true)
         status.text = "ASTRA думает…"
         thread {
             try {
-                val answer = askGroq()
+                val answer = askAssistant()
                 runOnUiThread { history.add("assistant" to answer); saveHistory(); addBubble("assistant", answer); status.text = "● ASTRA · режим глубокого анализа"; setBusy(false) }
             } catch (e: Exception) {
                 runOnUiThread { addBubble("assistant", "Не удалось получить ответ: ${e.message ?: "ошибка подключения"}"); status.text = "Проверь подключение и API-ключ"; setBusy(false) }
@@ -266,13 +271,76 @@ class MainActivity : Activity() {
 
     private fun setBusy(value: Boolean) { send.isEnabled = !value; input.isEnabled = !value; send.alpha = if (value) .5f else 1f }
     private fun apiKey() = prefs.getString("groq_key", "") ?: ""
+    private fun providerKey(): String = prefs.getString(when (selectedProvider) { "openai" -> "openai_key"; "anthropic" -> "anthropic_key"; else -> "groq_key" }, "") ?: ""
+    private fun providerName(): String = when (selectedProvider) { "openai" -> "OpenAI · GPT-4.1"; "anthropic" -> "Anthropic · Claude Sonnet 4.5"; else -> "Groq · GPT-OSS 120B" }
+    private fun providerStatus(): String = "● ${providerName()} · НАЖМИ, ЧТОБЫ СМЕНИТЬ МОДЕЛЬ"
+
+    private fun showModelPicker() {
+        val labels = arrayOf("ASTRA FREE · Groq GPT-OSS 120B", "OpenAI · GPT-4.1 · платный API", "Claude Sonnet 4.5 · платный API")
+        val values = arrayOf("groq", "openai", "anthropic")
+        AlertDialog.Builder(this).setTitle("Выбрать ИИ-модель")
+            .setSingleChoiceItems(labels, values.indexOf(selectedProvider).coerceAtLeast(0)) { dialog, which ->
+                selectedProvider = values[which]
+                prefs.edit().putString("astra_provider", selectedProvider).apply()
+                status.text = providerStatus(); dialog.dismiss()
+                if (providerKey().isBlank()) showSettings()
+            }.setNegativeButton("Закрыть", null).show()
+    }
+
+    private fun askAssistant(): String = when (selectedProvider) {
+        "openai" -> askOpenAi()
+        "anthropic" -> askClaude()
+        else -> askGroq()
+    }
+
+    private fun systemInstruction(): String = if (adultMode) {
+        "Ты ASTRA AFTER DARK — соавтор историй только о вымышленных совершеннолетних персонажах 18+. Создавай выразительных персонажей, романтику, флирт и взрослые отношения по взаимному согласию. Не создавай сексуальный контент с несовершеннолетними, принуждением или эксплуатацией."
+    } else {
+        "Ты ASTRA — продвинутый универсальный ИИ-ассистент. Давай точные, глубокие и практически полезные ответы. Проверяй логику, не выдумывай факты и обозначай неопределённость. Учитывай историю беседы. Для кода предлагай рабочие решения. Не раскрывай скрытые внутренние рассуждения, объясняй выводы и ключевые шаги."
+    }
+
+    private fun historyMessages(): JSONArray {
+        val array = JSONArray()
+        history.takeLast(24).forEach { (role, value) -> array.put(JSONObject().put("role", if (role == "assistant") "assistant" else "user").put("content", value)) }
+        return array
+    }
+
+    private fun askOpenAi(): String {
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemInstruction()))
+        val past = historyMessages(); for (i in 0 until past.length()) messages.put(past.getJSONObject(i))
+        val body = JSONObject().put("model", "gpt-4.1").put("messages", messages).put("max_tokens", 4096)
+        return postProvider("https://api.openai.com/v1/chat/completions", "openai", body)
+    }
+
+    private fun askClaude(): String {
+        val body = JSONObject().put("model", "claude-sonnet-4-5").put("max_tokens", 4096)
+            .put("system", systemInstruction()).put("messages", historyMessages())
+        return postProvider("https://api.anthropic.com/v1/messages", "anthropic", body)
+    }
+
+    private fun postProvider(endpoint: String, provider: String, body: JSONObject): String {
+        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = 20000; readTimeout = 90000; doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            if (provider == "anthropic") { setRequestProperty("x-api-key", providerKey()); setRequestProperty("anthropic-version", "2023-06-01") }
+            else setRequestProperty("Authorization", "Bearer " + providerKey())
+        }
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }; connection.disconnect()
+        if (code !in 200..299) throw Exception("HTTP $code: " + response.take(240))
+        val json = JSONObject(response)
+        return if (provider == "anthropic") json.getJSONArray("content").getJSONObject(0).getString("text")
+        else json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+    }
 
     private fun askGroq(): String {
         val url = URL("https://api.groq.com/openai/v1/chat/completions")
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20000; readTimeout = 60000; doOutput = true
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Authorization", "Bearer " + apiKey())
+            setRequestProperty("Authorization", "Bearer " + providerKey())
         }
         val messagesJson = JSONArray()
         val instruction = if (adultMode)
@@ -607,23 +675,30 @@ class MainActivity : Activity() {
     }
 
     private fun showSettings() {
-        val field = EditText(this).apply {
-            hint = "Вставь API-ключ Groq"; setText(apiKey())
+        fun field(hintText: String, key: String) = EditText(this).apply {
+            hint = hintText; setText(prefs.getString(key, "") ?: "")
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
         }
+        val groq = field("Groq API key · бесплатный тариф", "groq_key")
+        val openai = field("OpenAI API key · платный API", "openai_key")
+        val claude = field("Anthropic API key · платный API", "anthropic_key")
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
-            addView(text("Модель: GPT-OSS 120B · Groq\nГлубокое рассуждение: HIGH\nИстория диалогов сохраняется на телефоне. Ключ хранится локально — не публикуй APK с личным ключом.", 13f, muted))
-            addView(field)
+            addView(text("ASTRA FREE — основной режим через Groq. GPT и Claude вынесены отдельно и подключаются только по желанию; оплата идёт напрямую провайдерам. Ключи хранятся локально на телефоне.", 13f, muted))
+            addView(text("ASTRA FREE · GROQ", 11f, purple, true)); addView(groq)
+            addView(text("OPENAI · GPT (ПЛАТНЫЙ API)", 11f, purple, true)); addView(openai)
+            addView(text("ANTHROPIC · CLAUDE (ПЛАТНЫЙ API)", 11f, pink, true)); addView(claude)
         }
-        AlertDialog.Builder(this).setTitle("Настройки ASTRA").setView(box)
+        AlertDialog.Builder(this).setTitle("Модели ASTRA").setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("Сохранить") { _, _ ->
-                prefs.edit().putString("groq_key", field.text.toString().trim()).apply()
-                Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
-                if (currentPage == "chat") status.text = if (apiKey().isBlank()) "Добавь API-ключ" else "● ASTRA · Groq подключён"
+                prefs.edit().putString("groq_key", groq.text.toString().trim())
+                    .putString("openai_key", openai.text.toString().trim())
+                    .putString("anthropic_key", claude.text.toString().trim()).apply()
+                Toast.makeText(this, "Ключи сохранены", Toast.LENGTH_SHORT).show()
+                if (currentPage == "chat") status.text = providerStatus()
             }
-            .setNeutralButton("Получить ключ Groq") { _, _ ->
+            .setNeutralButton("Получить Groq key") { _, _ ->
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.groq.com/keys"))) } catch (_: Exception) {}
             }.setNegativeButton("Закрыть", null).show()
     }
