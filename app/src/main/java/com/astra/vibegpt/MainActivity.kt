@@ -494,7 +494,7 @@ class MainActivity : Activity() {
             letterSpacing = 0.12f; setPadding(dp(2), 0, 0, dp(8))
         })
         val prompt = EditText(this).apply {
-            hint = "Например: огромный футуристический поезд летит сквозь фиолетовую туманность, кинематографичный свет, высокая детализация…"
+            hint = "Например: красный спортивный автомобиль Lamborghini на мокрой улице ночного Токио, машина целиком в кадре, неоновые вывески…"
             setHintTextColor(Color.rgb(137, 125, 158)); setTextColor(white); textSize = 14f
             typeface = Typeface.create("sans-serif", Typeface.NORMAL); includeFontPadding = false
             minLines = 4; maxLines = 7; gravity = Gravity.TOP
@@ -529,12 +529,12 @@ class MainActivity : Activity() {
         body.addView(text("СТИЛЬ", 10f, Color.rgb(187, 165, 220), true).apply {
             letterSpacing = 0.12f; setPadding(dp(2), 0, 0, dp(8))
         })
-        var artStyle = "cinematic digital art, premium concept art, rich details"
+        var artStyle = "cyberpunk sci-fi, neon violet and electric blue lighting, futuristic atmosphere, premium cinematic concept art"
         val styleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val styles = listOf(
-            "Кино" to "cinematic photorealistic movie still, professional lighting, detailed textures",
-            "Аниме" to "high quality anime illustration, beautiful composition, detailed anime background",
-            "Фэнтези" to "epic fantasy concept art, magical atmosphere, intricate details"
+            "Киберпанк" to "cyberpunk science fiction, neon violet magenta and electric blue, futuristic city, cinematic lighting, premium detailed concept art",
+            "Космос" to "epic deep space scene, majestic alien planets, luminous nebulae, starfields, cinematic science fiction art",
+            "Фотореализм" to "photorealistic professional photography, realistic materials, natural proportions, crisp focus, cinematic lighting"
         )
         styles.forEach { (label, value) ->
             val b = Button(this).apply {
@@ -587,7 +587,18 @@ class MainActivity : Activity() {
                 "portrait" -> Pair(432, 768)
                 else -> Pair(768, 768)
             }
-            val finalPrompt = "$description, $artStyle, excellent composition, crisp focus, high detail, visually coherent"
+            // Put the user's requested subject first and explicitly forbid replacing it with unrelated objects.
+            val finalPrompt = """
+                MAIN SUBJECT — MUST MATCH THE USER REQUEST EXACTLY:
+                $description
+                The main subject described above must be the largest, clearest and unmistakable focal point.
+                Preserve its identity, type, shape, colour and requested number. Show the requested object clearly.
+                Do not substitute the main subject with a different object, landscape, forest, building, animal or scenery.
+                Background and environment are secondary and must support the requested subject, never replace it.
+                Visual style: $artStyle.
+                Premium composition, correct perspective, coherent anatomy and geometry, realistic materials,
+                sharp focus on the main subject, detailed textures, balanced cinematic lighting, high quality image.
+            """.trimIndent()
             generate.isEnabled = false; generate.text = "Создаю изображение…"
             progress.visibility = View.VISIBLE
             resultText.text = "Запрос отправлен. Подожди немного — генерация может занять время."
