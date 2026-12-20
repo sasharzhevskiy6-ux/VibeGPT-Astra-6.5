@@ -247,6 +247,24 @@ class MainActivity : Activity() {
 
     private fun showAfterDark() {
         currentPage = "adult"
+        val savedPin = prefs.getString("adult_pin", "") ?: ""
+        if (savedPin.isNotEmpty()) {
+            val pinField = EditText(this).apply {
+                hint = "Введи PIN-код"
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            }
+            AlertDialog.Builder(this).setTitle("ASTRA PRIVATE · PIN")
+                .setView(pinField)
+                .setPositiveButton("Открыть") { _, _ ->
+                    if (pinField.text.toString() == savedPin) showAfterDarkGate()
+                    else { Toast.makeText(this, "Неверный PIN", Toast.LENGTH_SHORT).show(); showHome() }
+                }.setNegativeButton("Назад") { _, _ -> showHome() }.setCancelable(false).show()
+            return
+        }
+        showAfterDarkGate()
+    }
+
+    private fun showAfterDarkGate() {
         if (!prefs.getBoolean("adult_confirmed", false)) {
             AlertDialog.Builder(this).setTitle("ASTRA AFTER DARK · 18+")
                 .setMessage("Этот раздел предназначен исключительно для лиц старше 18 лет. Продолжая, ты подтверждаешь, что тебе исполнилось 18 лет.")
