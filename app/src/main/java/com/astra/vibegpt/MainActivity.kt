@@ -156,7 +156,7 @@ class MainActivity : Activity() {
 
     private fun showChat() {
         currentPage = "chat"
-        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GROQ AI · LLAMA 3.3")
+        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GROQ AI · GPT-OSS 120B")
         status = text(if (apiKey().isBlank()) "Добавь ключ Groq в настройках, чтобы начать" else "● ASTRA готова к работе", 11f, muted)
         root.addView(status)
         scroll = ScrollView(this).apply { isFillViewport = true }
@@ -239,7 +239,7 @@ class MainActivity : Activity() {
         history.takeLast(16).forEach { (role, value) ->
             messagesJson.put(JSONObject().put("role", if (role == "assistant") "assistant" else "user").put("content", value))
         }
-        val body = JSONObject().put("model", "llama-3.3-70b-versatile")
+        val body = JSONObject().put("model", "openai/gpt-oss-120b")
             .put("messages", messagesJson).put("temperature", 0.7).put("max_tokens", 2048)
         connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         val code = connection.responseCode
@@ -376,7 +376,7 @@ class MainActivity : Activity() {
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
-            addView(text("Модель: Llama 3.3 70B · Groq\nКлюч хранится локально на телефоне. Не публикуй APK с личным ключом.", 13f, muted))
+            addView(text("Модель: GPT-OSS 120B · Groq\nКлюч хранится локально на телефоне. Не публикуй APK с личным ключом.", 13f, muted))
             addView(field)
         }
         AlertDialog.Builder(this).setTitle("Настройки ASTRA").setView(box)
