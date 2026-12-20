@@ -178,18 +178,21 @@ class MainActivity : Activity() {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(dp(20), dp(25), dp(20), dp(25))
+            setPadding(dp(20), dp(27), dp(20), dp(27))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(65, 35, 111), Color.rgb(29, 19, 53), Color.rgb(19, 16, 34))).apply { cornerRadius = dp(24).toFloat() }
+                intArrayOf(Color.rgb(35, 18, 83), Color.rgb(13, 30, 65), Color.rgb(48, 16, 66))).apply {
+                cornerRadius = dp(25).toFloat(); setStroke(dp(1), Color.rgb(104, 70, 174))
+            }
         }
-        hero.addView(text("✦", 34f, purple, true))
-        hero.addView(text("Добро пожаловать в ASTRA", 20f, white, true))
-        hero.addView(text("Технологии. Идеи. Твоя вселенная.", 12f, muted).apply { setPadding(0, dp(6), 0, 0) })
+        hero.addView(text("✦   N E B U L A   //   0 7", 11f, Color.rgb(119, 224, 255), true))
+        hero.addView(text("ASTRA", 38f, white, true).apply { letterSpacing = 0.16f; setPadding(0, dp(7), 0, 0) })
+        hero.addView(text("ТВОЯ ВСЕЛЕННАЯ ИСКУССТВЕННОГО ИНТЕЛЛЕКТА", 10f, Color.rgb(221, 179, 255), true).apply { setPadding(0, dp(3), 0, dp(10)) })
+        hero.addView(text("🪐   Исследуй идеи. Создавай миры. Общайся с ИИ.", 12f, Color.rgb(204, 207, 240)))
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
-        content.addView(text("БЫСТРЫЙ ДОСТУП", 11f, muted, true).apply { setPadding(2, dp(4), 0, dp(10)) })
-        addCard(content, "✧  Начать общение", "Персональный ИИ-помощник ASTRA", purple) { showChat() }
+        content.addView(text("✧  КОСМИЧЕСКАЯ СТАНЦИЯ", 11f, Color.rgb(166, 139, 218), true).apply { letterSpacing = 0.10f; setPadding(2, dp(4), 0, dp(10)) })
+        addCard(content, "◈  Нейросеть ASTRA", "Чат, идеи, анализ, код и помощь", purple) { showChat() }
         addCard(content, "▦  Инструменты", "Учёба, код, тексты и идеи", Color.rgb(115, 205, 255)) { showTools() }
-        addCard(content, "🎨  Генератор изображений", "Создавай картинки по текстовому описанию", pink) { showImageStudio() }
+        addCard(content, "✦  NEBULA ART · Генератор", "Машины, планеты, города и миры по описанию", pink) { showImageStudio() }
         addCard(content, "◈  ASTRA AFTER DARK · 18+", "Отдельное пространство для взрослых", pink) { showAfterDark() }
         addCard(content, "◷  История диалогов", "Вернись к своим предыдущим беседам", Color.rgb(140, 220, 180)) { showHistory() }
         scrollHome.addView(content)
