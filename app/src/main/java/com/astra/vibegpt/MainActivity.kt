@@ -185,7 +185,7 @@ class MainActivity : Activity() {
             }
         }
         hero.addView(text("✦   N E B U L A   //   0 7", 11f, Color.rgb(119, 224, 255), true))
-        hero.addView(text("ASTRA 6.3", 38f, white, true).apply { letterSpacing = 0.16f; setPadding(0, dp(7), 0, 0) })
+        hero.addView(text("ASTRA 7.0", 38f, white, true).apply { letterSpacing = 0.16f; setPadding(0, dp(7), 0, 0) })
         hero.addView(text("ТВОЯ ВСЕЛЕННАЯ ИСКУССТВЕННОГО ИНТЕЛЛЕКТА", 10f, Color.rgb(221, 179, 255), true).apply { setPadding(0, dp(3), 0, dp(10)) })
         hero.addView(text("🪐   Исследуй идеи. Создавай миры. Общайся с ИИ.", 12f, Color.rgb(204, 207, 240)))
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
@@ -202,7 +202,7 @@ class MainActivity : Activity() {
 
     private fun showChat() {
         currentPage = "chat"
-        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "GROQ AI · GPT-OSS 120B")
+        base(if (adultMode) "ASTRA AFTER DARK" else "Твой ИИ-чат", if (adultMode) "ПРИВАТНЫЙ РЕЖИМ · 18+" else "ASTRA ONLINE · GROQ · FREE TIER")
         selectedProvider = prefs.getString("astra_provider", "groq") ?: "groq"
         status = text(providerStatus(), 11f, muted).apply {
             setPadding(0, dp(3), 0, dp(8))
@@ -275,11 +275,11 @@ class MainActivity : Activity() {
     private fun setBusy(value: Boolean) { send.isEnabled = !value; input.isEnabled = !value; send.alpha = if (value) .5f else 1f }
     private fun apiKey() = prefs.getString("groq_key", "") ?: ""
     private fun providerKey(): String = prefs.getString(when (selectedProvider) { "openai" -> "openai_key"; "anthropic" -> "anthropic_key"; else -> "groq_key" }, "") ?: ""
-    private fun providerName(): String = when (selectedProvider) { "openai" -> "OpenAI · GPT-6.3 Astra"; "anthropic" -> "Anthropic · Claude Sonnet 4.5"; else -> "Groq · GPT-OSS 120B" }
+    private fun providerName(): String = when (selectedProvider) { "openai" -> "OpenAI API · платная модель"; "anthropic" -> "Anthropic · Claude Sonnet 4.5"; else -> "Groq · GPT-OSS 120B" }
     private fun providerStatus(): String = "● ${providerName()} · НАЖМИ, ЧТОБЫ СМЕНИТЬ МОДЕЛЬ"
 
     private fun showModelPicker() {
-        val labels = arrayOf("ASTRA FREE · Groq GPT-OSS 120B", "OpenAI · GPT-6.3 Astra · платный API", "Claude Sonnet 4.5 · платный API")
+        val labels = arrayOf("ASTRA FREE · Groq GPT-OSS 120B", "OpenAI API · платная модель · платный API", "Claude Sonnet 4.5 · платный API")
         val values = arrayOf("groq", "openai", "anthropic")
         AlertDialog.Builder(this).setTitle("Выбрать ИИ-модель")
             .setSingleChoiceItems(labels, values.indexOf(selectedProvider).coerceAtLeast(0)) { dialog, which ->
@@ -299,7 +299,7 @@ class MainActivity : Activity() {
     private fun systemInstruction(): String = if (adultMode) {
         "Ты ASTRA AFTER DARK — соавтор историй только о вымышленных совершеннолетних персонажах 18+. Создавай выразительных персонажей, романтику, флирт и взрослые отношения по взаимному согласию. Не создавай сексуальный контент с несовершеннолетними, принуждением или эксплуатацией."
     } else {
-        "Ты ASTRA 6.3 — универсальный ИИ-ассистент для сложных задач, программирования, анализа, исследований и творчества. Сначала старайся выполнить допустимую часть запроса, а не отказывать целиком. Не делай необоснованных выводов о намерениях пользователя. В кибербезопасности помогай с защитой собственных систем, аудитом с разрешением, анализом логов, безопасным тестированием в лаборатории, CTF, исправлением уязвимостей, моделированием угроз и реагированием на инциденты. Если контекст авторизации действительно неясен и важен, задай один короткий уточняющий вопрос. Не помогай с кражей данных, вредоносным ПО, скрытым доступом или атаками на чужие системы. Давай точные, глубокие и практически полезные ответы; проверяй логику, не выдумывай факты и обозначай неопределённость. Учитывай историю беседы. Для кода предлагай рабочие решения. Не раскрывай скрытые внутренние рассуждения, объясняй выводы и ключевые шаги."
+        "Ты ASTRA 7.0 — универсальный ИИ-ассистент для сложных задач, программирования, анализа, исследований и творчества. Сначала старайся выполнить допустимую часть запроса, а не отказывать целиком. Не делай необоснованных выводов о намерениях пользователя. В кибербезопасности помогай с защитой собственных систем, аудитом с разрешением, анализом логов, безопасным тестированием в лаборатории, CTF, исправлением уязвимостей, моделированием угроз и реагированием на инциденты. Если контекст авторизации действительно неясен и важен, задай один короткий уточняющий вопрос. Не помогай с кражей данных, вредоносным ПО, скрытым доступом или атаками на чужие системы. Давай точные, глубокие и практически полезные ответы; проверяй логику, не выдумывай факты и обозначай неопределённость. Учитывай историю беседы. Для кода предлагай рабочие решения. Не раскрывай скрытые внутренние рассуждения, объясняй выводы и ключевые шаги."
     }
 
     private fun historyMessages(): JSONArray {
@@ -311,7 +311,7 @@ class MainActivity : Activity() {
     private fun askOpenAi(): String {
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", systemInstruction()))
         val past = historyMessages(); for (i in 0 until past.length()) messages.put(past.getJSONObject(i))
-        val body = JSONObject().put("model", "gpt-6.3-astra").put("messages", messages)
+        val body = JSONObject().put("model", "gpt-4.1").put("messages", messages)
             .put("reasoning_effort", "high").put("max_completion_tokens", 4096)
         return postProvider("https://api.openai.com/v1/chat/completions", "openai", body)
     }
@@ -617,7 +617,7 @@ class MainActivity : Activity() {
                         requestMethod = "GET"; connectTimeout = 30000; readTimeout = 150000
                         instanceFollowRedirects = true
                         setRequestProperty("Accept", "image/jpeg,image/png,image/*;q=0.9")
-                        setRequestProperty("User-Agent", "ASTRA-Android/6.5")
+                        setRequestProperty("User-Agent", "ASTRA-Android/7.0")
                     }
                     try {
                         val code = connection.responseCode
@@ -685,7 +685,7 @@ class MainActivity : Activity() {
         addCard(body, "⌫  Очистить историю", "Удалить сообщения текущего сеанса") {
             AlertDialog.Builder(this).setMessage("Очистить историю сообщений?").setPositiveButton("Очистить") { _, _ -> history.clear(); saveHistory(); showHistory() }.setNegativeButton("Отмена", null).show()
         }
-        body.addView(text("ASTRA VibeGPT 6.5\nТвоя вселенная ИИ", 12f, muted).apply { setPadding(dp(5), dp(20), 0, 0) })
+        body.addView(text("ASTRA VibeGPT 7.0\nТвоя вселенная ИИ", 12f, muted).apply { setPadding(dp(5), dp(20), 0, 0) })
         sc.addView(body); root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f)); addNav()
     }
 
@@ -702,7 +702,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
             addView(text("ASTRA FREE — основной режим через Groq. GPT и Claude вынесены отдельно и подключаются только по желанию; оплата идёт напрямую провайдерам. Ключи хранятся локально на телефоне.", 13f, muted))
             addView(text("ASTRA FREE · GROQ", 11f, purple, true)); addView(groq)
-            addView(text("OPENAI · GPT-6.3 ASTRA (ПЛАТНЫЙ API)", 11f, purple, true)); addView(openai)
+            addView(text("OPENAI API · ПЛАТНАЯ МОДЕЛЬ", 11f, purple, true)); addView(openai)
             addView(text("ANTHROPIC · CLAUDE (ПЛАТНЫЙ API)", 11f, pink, true)); addView(claude)
         }
         AlertDialog.Builder(this).setTitle("Модели ASTRA").setView(ScrollView(this).apply { addView(box) })
